@@ -7,10 +7,8 @@
 #include <Adafruit_NeoPixel.h>
 #include <ESP32Encoder.h>
 
-// -----------------------------------------------------------------------------
-// Hardware configuration
-// -----------------------------------------------------------------------------
-constexpr uint8_t MUX_SIG_PIN = 39;   // CD74HC4067 SIG
+
+constexpr uint8_t MUX_SIG_PIN = 39;   
 constexpr uint8_t MUX_S0_PIN  = 35;
 constexpr uint8_t MUX_S1_PIN  = 36;
 constexpr uint8_t MUX_S2_PIN  = 37;
@@ -24,20 +22,14 @@ constexpr uint8_t NEOPIXEL_COUNT = 8;
 
 constexpr uint8_t OLED_SDA_PIN = 9;
 constexpr uint8_t OLED_SCL_PIN = 10;
-constexpr uint8_t OLED_RESET   = -1;  // Shared reset
+constexpr uint8_t OLED_RESET   = -1;  
 
 constexpr uint32_t BUTTON_DEBOUNCE_MS = 15;
-constexpr uint8_t CLOCKS_PER_STEP = 6;  // 24 PPQN / 4 (1/16 note)
+constexpr uint8_t CLOCKS_PER_STEP = 6;  
 
-// -----------------------------------------------------------------------------
-// MIDI setup (reference: midi_test.ino communication pattern)
-// -----------------------------------------------------------------------------
 Adafruit_USBD_MIDI usb_midi;
 MIDI_CREATE_INSTANCE(Adafruit_USBD_MIDI, usb_midi, MIDI);
 
-// -----------------------------------------------------------------------------
-// Sequencer state
-// -----------------------------------------------------------------------------
 constexpr uint8_t NUM_STEPS = 8;
 
 struct StepData {
@@ -48,7 +40,6 @@ struct StepData {
   uint8_t channel;
 };
 
-// Helper accessors to bridge volatile storage and non-volatile local copies.
 static inline StepData readStep(const volatile StepData& src) {
   StepData copy;
   copy.active = src.active;
@@ -69,8 +60,8 @@ static inline void writeStep(volatile StepData& dest, const StepData& src) {
 
 volatile StepData steps[NUM_STEPS];
 volatile bool is_playing = false;
-volatile uint8_t current_step = 0;  // Currently sounding step
-volatile uint8_t next_step = 0;     // Step that will trigger on next advance
+volatile uint8_t current_step = 0;  
+volatile uint8_t next_step = 0;     
 volatile uint8_t clock_pulse_count = 0;
 
 portMUX_TYPE stateMux = portMUX_INITIALIZER_UNLOCKED;
@@ -79,9 +70,6 @@ portMUX_TYPE stepsMux = portMUX_INITIALIZER_UNLOCKED;
 enum EditMode : uint8_t { MODE_NOTE = 0, MODE_VELOCITY, MODE_DURATION, MODE_CHANNEL };
 volatile EditMode current_mode = MODE_NOTE;
 
-// -----------------------------------------------------------------------------
-// Note-off scheduling (kept on Core 0 to guarantee timing)
-// -----------------------------------------------------------------------------
 struct PendingNoteOff {
   bool active;
   uint8_t note;
@@ -92,9 +80,6 @@ struct PendingNoteOff {
 constexpr size_t MAX_PENDING_NOTES = 8;
 PendingNoteOff pending_notes[MAX_PENDING_NOTES];
 
-// -----------------------------------------------------------------------------
-// UI helpers
-// -----------------------------------------------------------------------------
 Adafruit_SSD1306 display(128, 64, &Wire, OLED_RESET);
 Adafruit_NeoPixel leds(NEOPIXEL_COUNT, NEOPIXEL_PIN, NEO_GRB + NEO_KHZ800);
 
@@ -106,22 +91,16 @@ const uint8_t STEP_BUTTON_CHANNELS[NUM_STEPS] = {15, 14, 13, 12, 11, 10, 9, 8};
 const uint8_t MODE_BUTTON_CHANNELS[4] = {3, 2, 1, 0};  // Encoder push-buttons
 
 struct ButtonState {
-  bool stable_state = true;  // Pull-up keeps idle HIGH
+  bool stable_state = true; 
   bool last_reading = true;
   uint32_t last_change = 0;
 };
 ButtonState step_buttons[NUM_STEPS];
 ButtonState mode_buttons[4];
 
-// -----------------------------------------------------------------------------
-// FreeRTOS task handles
-// -----------------------------------------------------------------------------
 TaskHandle_t midiTaskHandle = nullptr;
 TaskHandle_t uiTaskHandle = nullptr;
 
-// -----------------------------------------------------------------------------
-// Forward declarations
-// -----------------------------------------------------------------------------
 void midiTask(void* parameter);
 void uiTask(void* parameter);
 void handleClock();
@@ -145,9 +124,7 @@ void updateDisplay();
 void updateLeds();
 const __FlashStringHelper* modeToLabel(EditMode mode);
 
-// -----------------------------------------------------------------------------
-// MIDI callbacks (Core 0)
-// -----------------------------------------------------------------------------
+
 void handleClock() {
   if (!is_playing) {
     return;
@@ -191,9 +168,6 @@ void handleContinue() {
   portEXIT_CRITICAL(&stateMux);
 }
 
-// -----------------------------------------------------------------------------
-// Sequencer core logic (Core 0)
-// -----------------------------------------------------------------------------
 void advanceSequencerStep() {
   uint8_t step_to_play;
 
@@ -225,7 +199,7 @@ void scheduleNoteOff(uint8_t note, uint8_t channel, uint32_t duration_ms) {
       return;
     }
   }
-  // If we run out of slots, send immediate note off to avoid hanging notes.
+
   MIDI.sendNoteOff(note, 0, channel);
 }
 
@@ -248,14 +222,12 @@ void flushPendingNotes() {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Hardware helpers
-// -----------------------------------------------------------------------------
+
 void initializeSteps() {
   portENTER_CRITICAL(&stepsMux);
   for (uint8_t i = 0; i < NUM_STEPS; ++i) {
     steps[i].active = true;
-    steps[i].note = 60 + i;       // Chromatic starting at Middle C
+    steps[i].note = 60 + i;       
     steps[i].velocity = 100;
     steps[i].duration_ms = 150;
     steps[i].channel = 1;
@@ -304,9 +276,7 @@ void configureHardware() {
   MIDI.setHandleContinue(handleContinue);
 }
 
-// -----------------------------------------------------------------------------
-// Multiplexer I/O
-// -----------------------------------------------------------------------------
+
 void selectMuxChannel(uint8_t channel) {
   digitalWrite(MUX_S0_PIN, (channel >> 0) & 0x01);
   digitalWrite(MUX_S1_PIN, (channel >> 1) & 0x01);
@@ -320,9 +290,7 @@ bool readMuxChannel(uint8_t channel) {
   return digitalRead(MUX_SIG_PIN);
 }
 
-// -----------------------------------------------------------------------------
-// Button handling (Core 1)
-// -----------------------------------------------------------------------------
+
 void scanButtons() {
   const uint32_t now = millis();
 
@@ -381,9 +349,7 @@ void processModeButton(uint8_t index, bool pressed) {
   portEXIT_CRITICAL(&stateMux);
 }
 
-// -----------------------------------------------------------------------------
-// Encoder handling (Core 1)
-// -----------------------------------------------------------------------------
+
 void readEncoders() {
   EditMode mode_snapshot;
   uint8_t current_step_snapshot;
@@ -447,9 +413,7 @@ void applyEncoderDelta(EditMode mode, int32_t delta) {
   portEXIT_CRITICAL(&stepsMux);
 }
 
-// -----------------------------------------------------------------------------
-// Visual feedback (Core 1)
-// -----------------------------------------------------------------------------
+
 void updateDisplay() {
   EditMode mode_snapshot;
   bool playing_snapshot;
@@ -530,9 +494,9 @@ void updateLeds() {
       portEXIT_CRITICAL(&stepsMux);
 
       if (i == current_step_snapshot && playing_snapshot) {
-        color = leds.Color(255, 0, 0);  // Active step in red
+        color = leds.Color(255, 0, 0);  
       } else if (s.active) {
-        color = leds.Color(0, 0, 60);   // Enabled steps in blue
+        color = leds.Color(0, 0, 60);  
       }
     }
     leds.setPixelColor(i, color);
@@ -550,16 +514,14 @@ const __FlashStringHelper* modeToLabel(EditMode mode) {
   }
 }
 
-// -----------------------------------------------------------------------------
-// FreeRTOS tasks
-// -----------------------------------------------------------------------------
+
 void midiTask(void* parameter) {
   for (;;) {
   #ifdef TINYUSB_NEED_POLLING_TASK
     TinyUSBDevice.task();
   #endif
     while (MIDI.read()) {
-      // Realtime handlers execute via callbacks.
+
     }
     processPendingNoteOffs();
     vTaskDelay(pdMS_TO_TICKS(1));
@@ -588,9 +550,7 @@ void uiTask(void* parameter) {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Arduino entry points
-// -----------------------------------------------------------------------------
+
 void setup() {
   Serial.begin(115200);
   initializeSteps();
@@ -601,5 +561,5 @@ void setup() {
 }
 
 void loop() {
-  vTaskDelay(pdMS_TO_TICKS(1000));  // Idle; all work is done in tasks.
+  vTaskDelay(pdMS_TO_TICKS(1000)); 
 }
