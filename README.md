@@ -1,63 +1,55 @@
-# Portfolio de Ingeniería | Matias Ignacio Izaurieta Fernandez
+# Matías Izaurieta Fernández
 
-Ingeniero Civil Electrónico (PUCV) | Embedded Systems & Prototipado IoT
+Estudiante de último año de Ingeniería Civil Electrónica en la PUCV, en Viña del Mar. Acá voy dejando los proyectos de hardware y firmware que he hecho. Casi todos tienen que ver con audio y síntesis modular, que fue por donde me metí a la electrónica, pero también hay cosas de IoT y sistemas embebidos de la universidad.
 
-## Perfil y Enfoque
+Lo que más me gusta es diseñar PCB y hacer que un microcontrolador converse con sensores y periféricos. Estoy buscando práctica profesional para enero y febrero de 2027.
 
-Soy un estudiante de 6to año de Ingeniería Civil Electrónica de la Pontificia Universidad Católica de Valparaíso (PUCV). Mi enfoque principal se centra en el **diseño de hardware, los sistemas embebidos y la implementación de soluciones IoT**.
+## Proyectos en este repo
 
-Me considero un profesional en formación con un marcado espíritu **autodidacta** y **"Maker"**. Este repositorio busca demostrar mi habilidad para llevar proyectos desde el concepto hasta el prototipo funcional, combinando programación de firmware (C++/ESP32) con diseño de circuitos y desarrollo de interfaces web.
+### [Austral VCO](Austral%20VCO/)
 
-## Stack Tecnológico Principal
+Oscilador controlado por voltaje (VCO) analógico en formato Eurorack, basado en el CEM3340. Hice el esquemático y la PCB en KiCad, con un suboscilador aparte. En la carpeta están los archivos de KiCad, los PDF del esquemático y del ruteo, renders de la placa y el paquete de fabricación (BOM, posiciones y netlist).
 
-| Categoría | Tecnologías Clave |
-| :--- | :--- |
-| **Firmware/Hardware** | ESP32, Arduino, C++, KiCad (Diseño PCB & 3D), Eagle, Soldadura. |
-| **Programación/Software**| Next.js, TypeScript, JavaScript, Python, TailwindCSS, MATLAB. |
-| **Comunicaciones/IoT** | ArtNet, MIDI, Protocolos de Red (WiFi), Impresión 3D. |
+### [Narcotic VCO](Narcotic%20VCO/)
 
-## Proyectos Destacados
+Segundo VCO, esta vez con el SSI2130, que viene en montaje superficial. Esquemático y PCB en KiCad, más el PDF del esquemático, la capa superior y vistas 3D en `Documentacion/`.
 
-### 🌐 Desarrollo Web (Fullstack & UI)
+### [SPC-8SEQ](SPC-8SEQ/)
 
-#### 1. [SSTransportes.cl](https://sstransportes.cl)
-* **Descripción:** Plataforma corporativa para servicios logísticos y transporte. Implementada con un enfoque en rendimiento y escalabilidad, utilizando un stack moderno para una gestión de datos eficiente.
-* **Stack:** Next.js, TypeScript, TailwindCSS.
-* **Skills Clave:** Optimización de UI/UX, Despliegue (Vercel/Cloud), Tipado estricto para robustez del sitio.
+Secuenciador MIDI de 8 pasos con un ESP32-S3. Lee los botones a través de un multiplexor CD74HC4067, tiene 4 encoders, una pantalla OLED por I2C y LEDs NeoPixel. El firmware está en C++ (Arduino) y el equipo aparece como dispositivo USB-MIDI, sincronizado con el clock del DAW. Un núcleo se encarga del MIDI y del secuenciador, y el otro de la interfaz. La PCB la hice en Eagle.
 
-#### 2. [Impcore.cl](https://www.impcore.cl/)
-* **Descripción:** Creación y despliegue de una plataforma web completa de difusión musical. Muestra experiencia en el desarrollo Front-End con tecnología moderna, esencial para la visualización de datos en proyectos IoT.
-* **Skills Clave:** Next.js, TypeScript, TailwindCSS.
+### [DroneSafe](Dronsafe/)
 
----
+Proyecto final de Sistemas Embebidos I, junto a Omar Chávez. Es un módulo para drones de menos de 500 g que funciona aparte del controlador de vuelo: detecta caída libre combinando una IMU MPU-6050 y un barómetro BMP-280, suelta un paracaídas con un servo y envía telemetría y GPS a una estación base por ESP-NOW. La base (ESP32-S3 con OLED) tiene un botón para forzar el despliegue a mano. En la carpeta están el informe y los esquemáticos. El informe también cuenta los problemas que fuimos encontrando y cómo los resolvimos, como el brownout al mover el servo o una soldadura fría en la antena.
 
-### 🎹 Electrónica y Hardware (Eurorack / Audio Analógico)
+### [Monitoreo IoT para planta de hidrógeno verde](h2_iot_project/h2_iot_project/)
 
-He desarrollado módulos de síntesis analógica enfocados en la precisión y la integración de componentes de grado de audio, utilizando **KiCad** para el diseño de PCBs, incluyendo modelado 3D de los componentes para asegurar la integridad mecánica del hardware.
+Proyecto grupal del optativo de IoT (nota 6,8). Me encargué de la parte técnica. Arma la cadena completa de datos:
 
-#### 3. VCO Austral (Basado en AS3340)
-* **Descripción:** Oscilador controlado por voltaje de alta fidelidad. Utiliza el chip **AS3340** para garantizar un seguimiento de octava (V/Oct) extremadamente estable y formas de onda puras (Seno, Triángulo, Sierra, Pulso).
-* **Capacidades:** Implementación de compensación térmica y diseño de rutas de señal de bajo ruido.
+- simuladores en Python de un electrolizador y un sensor de H₂ por Modbus TCP;
+- un gateway que lee esos equipos y publica la telemetría en un broker MQTT (Mosquitto);
+- un servicio que guarda las lecturas en MySQL;
+- un dashboard en React + Vite que recibe los datos en tiempo real por WebSockets.
 
-#### 4. Narcotic VCO (Basado en SSI2130)
-* **Descripción:** Diseño avanzado de oscilador utilizando el chip de última generación **SSI2130**. Este proyecto demuestra mi capacidad para trabajar con circuitos integrados complejos de montaje superficial (SMD) que requieren una gestión de señales analógicas y digitales integrada.
-* **Capacidades:** Diseño de PCB multi-capa en KiCad, integración de modelos 3D para fabricación y optimización de espacio.
+## Otras cosas que no están en el repo
 
----
+**Tesis (LabSens, PUCV).** Estoy desarrollando un módulo Eurorack que mide la frecuencia de un VCO y le corrige la afinación en lazo cerrado con un controlador PI en un STM32. Ahora estoy probando la lectura de voltaje con el ADC: un ESP32-S3 genera voltajes de prueba con un DAC MCP4725 y se comunica con el STM32 por UART, y después reviso el error de medición con los datos guardados en CSV.
 
-### 5. SPC-8SEQ: Secuenciador MIDI de Hardware
-* **Descripción:** Prototipado integral de un controlador/secuenciador MIDI de 8 pasos. Ciclo completo de desarrollo: desde la ideación y el diseño de la PCB hasta la programación de firmware en C++ para comunicación USB-MIDI de baja latencia con un ESP32.
-* **Skills Clave:** C++, ESP32, Diseño PCB, MIDI, Integración de UI (OLED, Encoders).
+**Nodos DMX/Art-Net con ESP32.** Nodos que reciben Art-Net por WiFi y controlan luces DMX. Los uso para iluminación en eventos.
 
-### 6. Sistema IoT de Iluminación ArtNet
-* **Descripción:** Implementación de un sistema inalámbrico de control lumínico. Configuración de nodos basados en ESP32 como receptores del protocolo ArtNet (DMX sobre IP) para la sincronización en tiempo real con software de visuales (Resolume Arena).
-* **Skills Clave:** IoT, Protocolos de Red, ArtNet, ESP32, Automatización.
+**Sitios web.** [taller-zero.cl](https://taller-zero.cl), de Taller Zero, un colectivo que graba sets de techno en talleres y espacios de trabajo, donde también veo el audio y las luces. Y [impcore.cl](https://www.impcore.cl). Los dos están hechos en Next.js y Tailwind, con apoyo de herramientas de IA.
 
----
+## Con qué trabajo
+
+- PCB: KiCad (lo que más uso), Eagle y algo de Fusion 360
+- Microcontroladores: STM32, ESP32 / ESP32-S3, Arduino
+- Comunicaciones: I2C, SPI, UART, USB-MIDI, ESP-NOW, Modbus TCP, MQTT, WebSockets, DMX y Art-Net
+- Laboratorio: osciloscopio, multímetro, montaje de ensayos y registro de datos
+- Programación: C/C++, y Python a nivel básico
+- Simulación: Simulink, PSIM, Multisim
+- Documentación: LaTeX
 
 ## Contacto
 
-Si deseas revisar el CV completo o discutir oportunidades de práctica, no dudes en contactarme:
-
-* **LinkedIn:** [https://de.linkedin.com/](https://de.linkedin.com/) (Actualiza con tu link directo)
-* **Correo Electrónico:** Izaurietamatiasignacio@gmail.com
+- Correo: izaurietamatiasignacio@gmail.com
+- LinkedIn: [Matías Izaurieta Fernández](https://www.linkedin.com/in/mat%C3%ADas-izaurieta-fern%C3%A1ndez-b90501199)
