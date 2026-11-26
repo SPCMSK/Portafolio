@@ -1,0 +1,263 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+
+\geometry{left=3cm,right=2.5cm,top=3cm,bottom=3cm}
+\spacing{1.5}
+
+% Configuración de hipervínculos
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    pdftitle={Informe Proyecto IoT - Hidrógeno Verde},
+}
+
+\begin{document}
+
+% ==================== PORTADA ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    
+    {\Huge \textbf{Simulación de un Ecosistema IoT desde la Adquisición hasta la Visualización}}\\[1cm]
+    {\Large \textit{Aplicado a una Planta Piloto de Hidrógeno Verde}}\\[3cm]
+    
+    {\Large \textbf{Proyecto Final de Ingeniería}}\\[2cm]
+    
+    \vfill
+    
+    {\Large \textbf{Autores:}}\\[0.5cm]
+    {\large Equipo de Desarrollo IoT}\\[2cm]
+    
+    {\large \today}\\[2cm]
+    
+\end{titlepage}
+
+% ==================== RESUMEN EJECUTIVO ====================
+\pagenumbering{roman}
+\chapter*{Resumen Ejecutivo}
+\addcontentsline{toc}{chapter}{Resumen Ejecutivo}
+
+El presente documento detalla exhaustivamente el diseño, desarrollo e implementación de un ecosistema completo de Internet de las Cosas (IoT) orientado a la monitorización y supervisión en tiempo real de una planta piloto productora de hidrógeno verde. Ante la inminente transición energética global, la producción de hidrógeno mediante electrólisis del agua utilizando energías renovables se posiciona como uno de los pilares para la descarbonización industrial. No obstante, las propiedades fisicoquímicas del hidrógeno —particularmente su alta inflamabilidad y volatilidad— exigen sistemas de control, monitorización y telemetría de máxima fiabilidad, baja latencia y alta precisión.
+
+El proyecto abarca la cadena completa del flujo de información, estructurada en una arquitectura multicapa. Inicialmente, la \textbf{Capa de Adquisición} genera datos físicos a través de simuladores programados en Python que emulan un Electrolizador PEM (Proton Exchange Membrane) y un Sensor de Concentración de Hidrógeno en el ambiente, operando bajo el robusto protocolo industrial Modbus TCP/IP. Posteriormente, la \textbf{Capa de Transporte (Gateway)} lee estos registros, los procesa y los inyecta en una red asíncrona regida por el protocolo MQTT a través de un broker Mosquitto.
+
+La persistencia de la información es garantizada por la \textbf{Capa de Almacenamiento}, donde un microservicio dedicado intercepta los flujos de mensajería y los deposita en una base de datos relacional MySQL, permitiendo auditorías y análisis históricos. Finalmente, la \textbf{Capa de Visualización} se materializa en un Dashboard web interactivo desarrollado con la biblioteca React y estilizado con Tailwind CSS, ofreciendo métricas en tiempo real, alertas semánticas y representaciones gráficas de tendencias que facilitan la toma de decisiones operativas.
+
+El éxito de esta implementación demuestra que la convergencia entre las Tecnologías de la Operación (OT), tradicionales de la industria pesada, y las Tecnologías de la Información (IT), características del desarrollo de software moderno, es no solo posible sino altamente eficiente para abordar los desafíos de la industria 4.0.
+
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+
+% ==================== CAPITULO 1 ====================
+\pagenumbering{arabic}
+\chapter{Introducción}
+
+\section{Contexto del Problema}
+En el marco de los acuerdos internacionales para la reducción de emisiones de gases de efecto invernadero, el hidrógeno verde ha adquirido una relevancia sin precedentes. A diferencia del hidrógeno gris o azul, el hidrógeno verde se produce aislando la molécula de $H_2$ del agua mediante procesos de electrólisis impulsados por fuentes de energía renovable (solar o eólica), garantizando un ciclo de emisiones nulas. 
+
+Sin embargo, las plantas de producción de hidrógeno enfrentan severos retos operativos. La molécula de $H_2$ es la más pequeña del universo, lo que facilita su fuga a través de microfisuras en tuberías y válvulas. Además, posee un rango de inflamabilidad extremadamente amplio (4\% a 75\% en el aire), lo que convierte cualquier acumulación en un riesgo inminente de explosión. Por lo tanto, el control estricto de las variables termodinámicas del electrolizador (temperaturas, corrientes, voltajes) y la monitorización constante del ambiente de la planta son críticos.
+
+Tradicionalmente, las plantas industriales operan de forma aislada, dependiendo de sistemas SCADA (Supervisory Control and Data Acquisition) locales, cerrados y costosos, que dificultan la integración de analítica de datos avanzada y la visualización remota.
+
+\section{Objetivos del Proyecto}
+\subsection{Objetivo General}
+Diseñar, simular y desplegar un ecosistema IoT integral desde la adquisición del dato en el borde (edge) hasta la presentación visual y el almacenamiento persistente en la nube, aplicándolo a un entorno de misión crítica como lo es una planta piloto de hidrógeno verde.
+
+\subsection{Objetivos Específicos}
+\begin{enumerate}
+    \item Desarrollar simuladores de instrumentación industrial (Electrolizador y Sensor de Gas) que expongan variables físicas dinámicas y con ruido estocástico mediante el protocolo estándar Modbus TCP/IP.
+    \item Construir un programa intermediario (Gateway/Edge Node) capaz de actuar como cliente Modbus y puente hacia tecnologías web, traduciendo registros industriales crudos a telemetría estructurada.
+    \item Implementar un broker MQTT robusto para el enrutamiento de mensajes asíncronos bajo el patrón Publicador/Suscriptor, reduciendo el acoplamiento del sistema.
+    \item Desarrollar un motor de almacenamiento en Python para persistir flujos masivos de telemetría en un sistema gestor de base de datos relacional (MySQL).
+    \item Diseñar y programar un Dashboard Web Frontend (React) que consuma datos en tiempo real mediante WebSockets (MQTT sobre WebSockets), proveyendo una Interfaz de Usuario (UI) profesional, reactiva y orientada a la toma de decisiones.
+\end{enumerate}
+
+\section{Justificación}
+El desarrollo de este proyecto justifica su existencia al proponer una arquitectura de bajo coste, alta disponibilidad e interconectividad utilizando herramientas de código abierto y estándares consolidados. Este enfoque democratiza el acceso a herramientas de supervisión industrial avanzadas. Además, la modularidad de la arquitectura permite que, en una futura fase de implementación real, los scripts simuladores puedan ser reemplazados directamente por Controladores Lógicos Programables (PLC) físicos sin alterar ni una sola línea de código en las capas de transporte, almacenamiento o visualización.
+
+% ==================== CAPITULO 2 ====================
+\chapter{Marco Teórico}
+
+\section{Internet de las Cosas Industrial (IIoT)}
+El Industrial Internet of Things (IIoT) se refiere a la extensión y el uso de la Internet de las Cosas en sectores industriales y aplicaciones. Enfocado intensamente en la comunicación de máquina a máquina (M2M), big data y el aprendizaje automático, el IIoT permite que las empresas industriales tengan mayor eficiencia y fiabilidad en sus operaciones. El IIoT abarca aplicaciones industriales, incluyendo robótica, dispositivos médicos y procesos de producción definidos por software.
+
+En este proyecto, la filosofía IIoT se aplica extrayendo los datos de la "planta" (los simuladores) y poniéndolos a disposición de servicios IT de alto nivel, rompiendo los silos de información.
+
+\section{Protocolo Modbus TCP/IP}
+Desarrollado originalmente en 1979 por Modicon (hoy Schneider Electric), Modbus es un protocolo de comunicaciones situado en la capa de aplicación (nivel 7 del modelo OSI). Es un estándar industrial \textit{de facto} por su simplicidad y robustez.
+En su variante TCP/IP, Modbus funciona sobre redes Ethernet tradicionales bajo la arquitectura Cliente-Servidor (antes Maestro-Esclavo). Los dispositivos exponen su información en "Registros" (Holding Registers, Input Registers, Coils), los cuales son espacios de memoria de 16 bits. 
+
+Dado que los registros Modbus son de 16 bits sin signo, para transmitir valores físicos con decimales (flotantes), la industria emplea el "Factor de Escala". Por ejemplo, una temperatura de $45.2^\circ C$ se multiplica por 10 en el sensor y se transmite como el entero $452$. El receptor debe aplicar la división inversa. Este paradigma clásico fue rigurosamente implementado en el backend de este proyecto.
+
+\section{Protocolo MQTT (Message Queuing Telemetry Transport)}
+MQTT es un protocolo de red ligero, del tipo Publicar/Suscribir, diseñado para el transporte de mensajes entre dispositivos con recursos limitados o bajo un ancho de banda reducido. Fue estandarizado por OASIS e ISO.
+En el núcleo de MQTT se encuentra el "Broker", un servidor central que recibe todos los mensajes de los "Publishers" y los distribuye a los "Subscribers" basándose en el "Tópico" del mensaje (ej: \texttt{planta/sensor1/temperatura}). 
+
+Esta característica desacopla completamente a los generadores de datos de los consumidores de datos. El sensor no necesita saber si sus datos están siendo almacenados, visualizados por mil usuarios, o analizados por una IA; su única responsabilidad es enviar el dato al broker.
+
+\section{Tecnologías Frontend: React y Tailwind CSS}
+\textbf{React} es una biblioteca de JavaScript de código abierto diseñada para crear interfaces de usuario con el objetivo de facilitar el desarrollo de aplicaciones en una sola página (SPA). Funciona mediante el paradigma de programación declarativa y utiliza un DOM Virtual que optimiza enormemente el rendimiento de la aplicación al renderizar únicamente los componentes que han cambiado su estado. Para telemetría en tiempo real, esto es crucial para evitar que la página se congele al recibir cientos de actualizaciones por segundo.
+
+\textbf{Tailwind CSS} es un framework de CSS de bajo nivel (utility-first) que provee clases de utilidad para construir diseños personalizados rápidamente. En lugar de pre-diseñar componentes como botones o tarjetas (como Bootstrap), Tailwind permite diseñar directamente en el código HTML/JSX, facilitando la creación de la estética "Glassmorphism" y el estilo "Neumórfico" que otorgan una apariencia técnica, profesional y de software propietario a nuestro proyecto.
+
+% ==================== CAPITULO 3 ====================
+\chapter{Arquitectura del Sistema}
+
+La solución diseñada sigue un patrón de microservicios distribuidos orientados a eventos, estructurado en cuatro grandes macro-capas interdependientes pero altamente desacopladas mediante protocolos agnósticos al lenguaje.
+
+\section{Topología de Red}
+El flujo de datos obedece a la siguiente cadena de valor de la información:
+\begin{enumerate}
+    \item Los equipos (simuladores) generan la entropía y los datos del mundo real.
+    \item Exponen esta data en el puerto 5020 y 5021 mediante Modbus TCP.
+    \item El script Gateway (poll worker) interroga cíclicamente a estos puertos.
+    \item El Gateway empaqueta los vectores de datos en un Payload JSON y los dispara al puerto 1883 del Broker MQTT.
+    \item El Broker MQTT enruta y replica el mensaje a todos los clientes suscritos.
+    \item El Storage (Script de Python) intercepta el JSON, realiza el mapeo de objeto relacional (ORM) y ejecuta sentencias SQL hacia el puerto 3306 de MySQL.
+    \item Simultáneamente, el Dashboard Web en el navegador del usuario final recibe el mismo JSON a través de WebSockets (puerto 9001 o integrado), actualiza el estado in-memory de React, inyecta la nueva telemetría a los arrays de gráficas, re-calcula alertas de interfaz y actualiza el DOM de manera eficiente.
+\end{enumerate}
+
+\section{Diseño del Almacenamiento Estructurado}
+La persistencia a largo plazo se modeló utilizando el sistema gestor de base de datos MySQL debido a su altísima velocidad de escritura transaccional para telemetría.
+Se diseñaron dos tablas relacionales para absorber la ingesta masiva:
+
+\textbf{Tabla: \texttt{electrolyzer\_data}}
+\begin{itemize}
+    \item \texttt{id}: BIGINT Auto Incremental (Llave Primaria).
+    \item \texttt{timestamp}: DATETIME (Índice de la serie de tiempo).
+    \item \texttt{h2\_production\_rate}: FLOAT.
+    \item \texttt{tank\_pressure}: FLOAT.
+    \item \texttt{inlet\_water\_temp}: FLOAT, etc.
+\end{itemize}
+
+\textbf{Tabla: \texttt{h2sensor\_data}}
+\begin{itemize}
+    \item \texttt{id}: BIGINT Auto Incremental (Llave Primaria).
+    \item \texttt{timestamp}: DATETIME.
+    \item \texttt{h2\_concentration\_ppm}: FLOAT.
+    \item \texttt{alarm\_high}: BOOLEAN (Indicador discreto de seguridad).
+    \item \texttt{relay\_status}: INT (Representación del actuador en terreno).
+\end{itemize}
+
+Esta estructura permite a futuro la ejecución de análisis estadísticos complejos, auditorías de seguridad en caso de fallos de la planta, y cálculos de rendimiento energético global.
+
+% ==================== CAPITULO 4 ====================
+\chapter{Simulación del Entorno Físico (Edge)}
+
+\section{El Electrolizador PEM (Proton Exchange Membrane)}
+La simulación del electrolizador fue cuidadosamente programada para exhibir comportamientos físicos creíbles. Un electrolizador real responde a fluctuaciones en el voltaje, lo cual calienta el agua y genera una variación logarítmica en la presión del gas producido.
+En nuestra implementación (\texttt{modbus\_electrolyzer.py}), un bucle de eventos asíncronos utiliza variables aleatorias gaussianas para simular ruido térmico en los sensores y una onda senoidal superpuesta para emular ciclos de calentamiento y enfriamiento.
+
+El equipo almacena los datos en las siguientes direcciones de \textit{Holding Registers} Modbus:
+\begin{itemize}
+    \item Registro 0: Tasa de producción de Hidrógeno ($Nm^3/h$, escalado x10)
+    \item Registro 1: Presión del tanque contenedor (Bar, escalado x10)
+    \item Registro 2: Temperatura de entrada del agua pura ($^\circ C$, escalado x10)
+    \item Registro 3: Temperatura de salida del agua ($^\circ C$, escalado x10)
+    \item Registro 4: Caudal de agua circulante (Litros/minuto, escalado x10)
+    \item Registro 5: Porcentaje de nivel del tanque de agua purificada (\%)
+    \item Registro 6: Porcentaje de nivel del separador de gas-líquido (\%)
+    \item Registro 7: Voltaje de electrólisis aplicado (V, escalado x10)
+    \item Registro 8: Corriente consumida por la celda (Amperios, escalado x10)
+    \item Registro 9: Contenido de Oxígeno en el venteo ($O_2$ \%, escalado x10)
+\end{itemize}
+
+\section{El Sensor Ambiental de Hidrógeno}
+La seguridad de la planta es delegada a un sensor ambiental que mide las trazas del gas fugado en el aire de las instalaciones. 
+El script \texttt{modbus\_h2sensor.py} expone:
+\begin{itemize}
+    \item Registro 0: Concentración actual leída (Partes Por Millón - PPM).
+    \item Registro 1: Límite superior de alarma (Threshold configurable).
+    \item Registro 2: Límite inferior de advertencia.
+    \item Registro 3: Bandera booleana de Alarma Alta (0=Normal, 1=Peligro).
+    \item Registro 4: Bandera booleana de Alarma Baja.
+    \item Registro 5: Estado físico del Relé integrado (Para activar ventiladores o cortes eléctricos de emergencia).
+\end{itemize}
+
+Esta separación lógica garantiza que la instrumentación de proceso y la instrumentación de seguridad viajen por canales dedicados y asíncronos, emulando sistemas SIL (Safety Integrity Level) industriales.
+
+% ==================== CAPITULO 5 ====================
+\chapter{Desarrollo de la Capa de Visualización (Dashboard)}
+
+El clímax de la cadena de valor de datos de IoT es su representación humana. El dashboard fue concebido como una "Estación de Operador Maestro" o HMI (Human Machine Interface) de próxima generación. 
+
+\section{Principios de Diseño de Interfaz de Usuario (UI)}
+En contraposición a los clásicos sistemas SCADA estáticos de fondo gris plano, se optó por un paradigma de \textbf{Glassmorphism (Diseño de Cristal Neumórfico)}.
+Mediante Tailwind CSS, se combinaron transparencias extremas (\texttt{bg-black/40}), fondos de desenfoque por detrás (\texttt{backdrop-blur-xl}), y gradientes cian, esmeralda y púrpura para simular terminales holográficas del futuro. Esto no responde solo a un deseo estético, sino a un principio de UX: la profundidad visual ayuda al operador a distinguir entre capas de información, dirigiendo su vista primero a los componentes flotantes y luego al contexto.
+
+\section{Componentización Dinámica en React}
+El frontend está dividido en sub-componentes altamente reutilizables que aceptan "Props" (Propiedades inyectadas por el componente padre \texttt{App.tsx}):
+
+\subsection{KpiCard.tsx}
+Tarjetas superiores que muestran información resumida de alta prioridad (Presión Crítica, Producción Total, Temperatura Pico). Incorporan un "semáforo inteligente" (\texttt{status}) coordinado centralmente. Si una variable entra en el umbral de advertencia, todo el contenedor de la tarjeta comienza a titilar y a irradiar un resplandor ámbar o rojo.
+
+\subsection{GaugeCard.tsx}
+Para la pestaña del "Detalle del Electrolizador", se diseñaron indicadores de aguja modernos basados puramente en vectores escalables SVG generados por cálculos trigonométricos. Evitan el uso de librerías de gráficos pesadas. Permiten definir el arco del trazado en base al porcentaje de la variable física respecto a un mínimo y máximo definidos, incluyendo resplandores internos y gradientes radiales dinámicos.
+
+\subsection{TrendChart.tsx}
+La biblioteca \texttt{Recharts} se utilizó para construir gráficos de series de tiempo. Dado que el broker emite telemetría por segundo, las gráficas actualizan de izquierda a derecha el comportamiento termodinámico de la planta fluídicamente, empleando colores asociados semánticamente: celeste para caudales, verde para producción, púrpura para electricidad.
+
+\subsection{PlantDiagram.tsx}
+Un aporte fundamental al proyecto es el diagrama isométrico de planta (P\&ID virtual interactivo). Este lienzo SVG representa esquemáticamente los flujos de agua entrando al electrolizador, el venteo de oxígeno, el llenado del tanque de hidrógeno y el sensor de monitoreo. Animaciones de líneas de puntos simulan el flujo activo de los ductos, deteniéndose si el sistema falla. Los valores se superponen en el diagrama en tiempo real.
+
+\section{Lógica de Coordinación de Estado (State Management)}
+El estado de las alertas no se calcula de forma aislada. La aplicación \texttt{App.tsx} implementa Hooks de estado (\texttt{useState}, \texttt{useEffect}) para evaluar lógicamente las reglas de negocio globales.
+Si el Sensor de H2 detecta concentración sobre el umbral de peligro, el motor global deduce un estado general de "Emergencia". Inmediatamente, propaga hacia abajo por el árbol de componentes (props descendentes) el estatus "danger", provocando que las tarjetas Gauge, el KPI central, el diagrama de planta y las etiquetas del sensor viren al rojo escarlata y pulsen en sincronía, alertando de manera inequívoca al operador.
+
+% ==================== CAPITULO 6 ====================
+\chapter{Resultados e Implementación}
+
+Tras el despliegue del ecosistema completo en el entorno local (Broker Mosquitto, Scripts Python y Servidor Vite React), se sometió el sistema a pruebas de carga continua y a inyección de anomalías controladas utilizando un Panel de Control Maestro en consola de comandos (\texttt{control\_panel.py}).
+
+\section{Casos de Prueba Ejecutados}
+\begin{enumerate}
+    \item \textbf{Prueba Nominal Inicial:} Los simuladores enviaron señales base fluctuando en $\pm 2\%$. El Dashboard se estabilizó en un tono esmeralda general, mostrando una operación ideal (Producción $\sim 25 Nm^3/h$, Concentración H2 $\sim 50 ppm$). La base de datos MySQL registró $\sim 100$ insertos por minuto exitosamente sin bloqueos ni \textit{deadlocks}.
+    
+    \item \textbf{Perturbación Moderada:} Se inyectó artificialmente una alza en la corriente de la celda de electrólisis. El sistema respondió elevando la variable dependiente de temperatura del agua. El dashboard reflejó el cambio, marcando las curvas térmicas al alza en el gráfico de tendencias.
+    
+    \item \textbf{Simulación de Emergencia Crítica (Riesgo de Explosión):} Desde la consola maestra de administración, se simuló una fuga de tanque y se sobreescribió el registro Modbus de concentración en ambiente elevándolo a 950 ppm.
+    Instantáneamente (latencia $\sim 50ms$ por MQTT):
+    \begin{itemize}
+        \item El Gateway capturó el salto anómalo del Modbus.
+        \item El MQTT publicó el payload JSON a todos los suscriptores con la flag \texttt{alarm\_high = true}.
+        \item El Storage grabó la incidencia anómala en la base de datos con estampa de tiempo exacta.
+        \item El Frontend en el navegador interpretó la emergencia: Toda la topología gráfica del P\&ID se pintó de un halo rojo de advertencia, los marcadores cambiaron al estatus \texttt{⚠️ ALARMA}, y el Relé físico fue marcado lógicamente como ABIERTO para corte de circuito.
+    \end{itemize}
+\end{enumerate}
+
+Estos resultados validan fehacientemente el éxito del proyecto, confirmando que la latencia y la robustez de los protocolos implementados son aptos para la rápida reacción en entornos de misión crítica.
+
+% ==================== CAPITULO 7 ====================
+\chapter{Conclusiones y Trabajos Futuros}
+
+El diseño e implementación de este ecosistema IoT aplicado a una Planta Piloto de Hidrógeno Verde comprueba de manera categórica que las soluciones de arquitectura abierta superan con creces las limitaciones de los sistemas legados industriales de supervisión (SCADAs cerrados). 
+
+La elección de Modbus TCP garantizó una compatibilidad universal hacia el terreno o nivel de campo, mientras que MQTT proporcionó el vehículo perfecto para la escalabilidad. La arquitectura construida no asume topologías estáticas: podríamos conectar el día de mañana diez paneles solares simulados, tres electrolizadores físicos nuevos y enviar el reporte de fallas directamente al teléfono celular del mantenedor a través del mismo ecosistema de mensajería asíncrona, sin tener que reinventar el motor central ni el almacenamiento MySQL.
+
+El desarrollo del frontend mediante tecnologías React y principios de diseño Glassmorphism elevó drásticamente la Experiencia de Usuario (UX). Al priorizar la ergonomía cognitiva y las semánticas de color coordinadas de forma global (Estado Verde/Ambar/Rojo sincronizado en toda la jerarquía de componentes), el proyecto deja de ser solo una captura técnica de bytes y se convierte en una herramienta gerencial viva y estratégica que mitiga el riesgo de errores operativos.
+
+\section*{Trabajos Futuros Propuestos}
+Para futuras iteraciones de este proyecto de ingeniería, se proponen las siguientes expansiones de alcance tecnológico:
+\begin{enumerate}
+    \item \textbf{Integración Bi-direccional (Comandos a terreno):} Dotar al Dashboard Frontend de una interfaz interactiva de escritura (botones tipo switch) que publiquen comandos hacia el broker MQTT, los cuales sean escuchados por el Gateway y traducidos de vuelta en sentencias de escritura Modbus (\textit{Write Multiple Registers}) hacia los simuladores (ej: encender bombas de refrigeración remotamente).
+    \item \textbf{Inteligencia Artificial y Mantenimiento Predictivo:} Conectar un motor de Python o Jupyter Notebook que lea la inmensa cantidad de registros históricos de la base de datos MySQL, entrenando un modelo de \textit{Machine Learning} (ej. Random Forest) capaz de predecir la saturación de la membrana del electrolizador horas antes de que el fallo ocurra.
+    \item \textbf{Despliegue Cloud (Nube):} Migrar la arquitectura en su totalidad (contenedores Docker) hacia un proveedor público de computación en la nube como AWS, Google Cloud o Azure, exponiendo el dashboard al mundo exterior bajo estándares robustos de ciberseguridad industrial y cifrado TLS para comunicaciones Modbus y MQTT.
+\end{enumerate}
+
+\end{document}

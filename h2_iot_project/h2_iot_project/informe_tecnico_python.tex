@@ -1,0 +1,193 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\geometry{left=3cm,right=2.5cm,top=3cm,bottom=3cm}
+\spacing{1.5}
+
+% Configuración de colores para código fuente Python
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=4
+}
+
+\lstset{style=mystyle, language=Python}
+
+\begin{document}
+
+% ==================== PORTADA ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    
+    {\Huge \textbf{Anexo Técnico: Desarrollo del Backend Python}}\\[1cm]
+    {\Large \textit{Programación y Análisis de Microservicios para el Ecosistema IoT H2}}\\[3cm]
+    
+    {\Large \textbf{Documento de Soporte Académico}}\\[2cm]
+    
+    \vfill
+    
+    {\Large \textbf{Autores:}}\\[0.5cm]
+    {\large Equipo de Desarrollo IoT}\\[2cm]
+    
+    {\large \today}\\[2cm]
+    
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== INTRODUCCIÓN ====================
+\chapter{Introducción}
+El presente documento técnico tiene por objetivo realizar una inmersión profunda (Deep-Dive) en la ingeniería de software implementada en el lado del servidor (Backend) para el ecosistema IoT del proyecto de hidrógeno verde. 
+
+Toda la lógica de adquisición, transformación, transporte y guardado de datos está cimentada en el lenguaje de programación Python. Python se erige como el estándar de la industria en la ciencia de datos y automatización backend gracias a su vasto ecosistema de bibliotecas y su capacidad nativa para ejecutar tareas asíncronas de I/O de red.
+
+\section{Justificación del Backend Desacoplado}
+Si bien sería teóricamente posible conectar directamente el Dashboard Frontend a los simuladores, esa práctica violaría todos los principios de la ingeniería de software moderno (SOLID) y arquitectura empresarial. Al separar responsabilidades a través de scripts independientes (microservicios), aseguramos que el fallo de uno (ej. la caída de la base de datos MySQL) no provoque la caída de los demás componentes (el Dashboard seguirá mostrando telemetría en tiempo real, aunque no se almacene la historia temporalmente).
+
+Las librerías core que motorizan este desarrollo son: \texttt{pymodbus} para la simulación industrial de bajo nivel, \texttt{paho-mqtt} para el enrutamiento y subscripción, \texttt{mysql-connector-python} para la persistencia, y \texttt{asyncio} nativo de Python para la concurrencia no bloqueante.
+
+% ==================== SIMULADORES ====================
+\chapter{Ingeniería de Simuladores en el Edge (Borde)}
+
+\section{Modbus TCP y el Patrón de Registros}
+Modbus TCP es un protocolo del tipo Request-Reply. Los servidores exponen un bloque de memoria RAM (Registros). En nuestro caso, los componentes lógicos de nuestra planta (El electrolizador y el sensor de $H_2$) deben engañar al sistema haciéndose pasar por equipos físicos tangibles. 
+
+\subsection{El Script \texttt{modbus\_electrolyzer.py}}
+Este código inicializa un servidor esclavo asíncrono en el puerto \texttt{5020}.
+La columna vertebral del estado del equipo se modela instanciando un \texttt{ModbusSequentialDataBlock}, el cual se aloja en el \textit{DataStore} de pymodbus. 
+
+Analicemos la lógica matemática del bucle asíncrono de simulación:
+
+\begin{lstlisting}[caption=Fragmento de generación estocástica de datos]
+async def update_simulator(context):
+    store = context[0]
+    time_counter = 0
+    
+    while True:
+        # Añadir un componente de tendencia y ruido
+        fluctuation = math.sin(time_counter * 0.1) * 2
+        noise = random.gauss(0, 0.5)
+        
+        # Calcular Produccion Base en Nm3/h (Alrededor de 25)
+        base_production = 25.0 + fluctuation + noise
+        
+        # Resto de cálculos de presión y temperatura
+        # ...
+\end{lstlisting}
+
+En el fragmento superior observamos una simulación realista. Se inicializa un contador infinito. En cada ciclo (iteración por segundo), se evalúa la función seno sobre el tiempo $\sin(t * 0.1)$. Esta función matemática periódica otorga "suavidad" a las subidas y bajadas de la tendencia, emulando la inercia térmica natural de una máquina, la cual no cambia de estado en microsegundos, sino gradualmente. 
+A su vez, \texttt{random.gauss(0, 0.5)} aplica un "Ruido Blanco" simulando la imperfección natural de los sensores análogos. Si graficáramos la salida de la variable, observaríamos una onda portadora sinusoidal cubierta por fluctuaciones aleatorias, idéntica a la señal que arrojaría un osciloscopio o sistema SCADA real.
+
+\subsection{Conversión a Bloques Modbus (Multiplicación Escalar)}
+Una vez resuelta la simulación física (ej. $Voltaje = 210.4 V$), el resultado es de tipo punto flotante (Float). Como el estándar Modbus original (año 1979) solo entiende Enteros sin signo de 16-bits (0 a 65535), nuestro servidor Python realiza una coerción matemática estricta:
+
+\begin{lstlisting}[caption=Codificación y Guardado en Bloque de Memoria]
+registers = [
+    int(max(0, base_production * 10)),      # Reg 0: Produccion
+    int(max(0, pressure * 10)),             # Reg 1: Presion
+    int(max(0, inlet_temp * 10)),           # Reg 2: Temp In
+    # ...
+]
+store.setValues(3, 0, registers)
+\end{lstlisting}
+El escalado $\times 10$ protege el primer decimal. La función \texttt{max(0, val)} previene que el cálculo de ruido blanco genere temperaturas o presiones físicamente imposibles (valores negativos), los cuales corromperían la lectura provocando "overflows" numéricos (saltando a 65535). 
+La instrucción final \texttt{store.setValues(3, 0, registers)} sobrescribe la memoria RAM del servidor Modbus simulado (Bloque "Holding Registers" ID 3, desde la posición 0). Esta operación atómica asegura que cuando el Gateway venga a leer, encuentre datos frescos.
+
+\section{El Script \texttt{modbus\_h2sensor.py}}
+Bajo una lógica similar a la descrita, el sensor de $H_2$ en el puerto \texttt{5021} difiere en que incluye no solo telemetría analógica (PPM), sino también telemetría digital de tipo "bandera" (Flags booleanas):
+
+\begin{lstlisting}[caption=Lógica de Alarma e Interlock en Sensor]
+alarm_high = 1 if h2_concentration > gas_upper_limit else 0
+relay_status = 1 if alarm_high else 0  # 1 = Circuito de relé actuado
+\end{lstlisting}
+
+Esta programación es un "Hard-Interlock". La alarma no depende de que el software en la nube lo decida; es el propio hardware del simulador (borde) el que toma la decisión de disparar el evento basado en los umbrales configurados. Esto es crítico en la industria para seguridad intrínseca.
+
+% ==================== GATEWAY ====================
+\chapter{Ingeniería del Gateway Intermediario}
+
+El script \texttt{gateway.py} es la pieza central que une los dos mundos opuestos (IT y OT). Funciona bajo un paradigma síncrono en bucle (\textit{Polling} continuo).
+
+\section{Conversión de Tipos y Construcción del Payload JSON}
+El gateway levanta a dos clientes independientes de \texttt{ModbusTcpClient} (apuntando al electrolizador y al sensor) y a un cliente \texttt{mqtt.Client}.
+Por cada segundo transcurrido (\texttt{time.sleep(1)}), extrae 10 registros del electrolizador y 6 del sensor de manera secuencial.
+
+La decodificación revierte el proceso visto en la sección anterior (División escalar de la serie). Lo fundamental en este script ocurre en la conformación del Payload para IoT moderno:
+
+\begin{lstlisting}[caption=Mapeo y Serialización del Gateway]
+data = {
+    "timestamp": datetime.datetime.now().isoformat(),
+    "h2_production_rate": round(result.registers[0] / 10.0, 1),
+    "tank_pressure": round(result.registers[1] / 10.0, 1),
+    #...
+}
+payload_json = json.dumps(data)
+mqtt_client.publish("h2plant/electrolyzer", payload_json)
+\end{lstlisting}
+
+El inyectar el \texttt{timestamp} en el origen garantiza que si hay un lag de red, la estampilla temporal viaje pegada al dato, evitando registros asíncronos espurios en la base de datos final. Además, al empaquetar los registros (que eran simples números sin contexto) dentro de un objeto \texttt{JSON} con "Llaves" o "Claves" descriptivas (ej: \texttt{"h2\_production\_rate"}), el dato adquiere \textbf{Semántica}. Pasa de ser una trama serial industrial incomprensible, a un documento legible universalmente por bases de datos, APIs web y sistemas de IA.
+
+% ==================== STORAGE ====================
+\chapter{Persistencia y Sistema Relacional}
+
+El almacenamiento a largo plazo es esencial. Un tablero sin historia es ciego ante la degradación física del equipo. El script \texttt{storage.py} implementa el suscriptor MQTT definitivo.
+
+\section{Lógica Reactiva sobre Callbacks}
+En lugar de iterar repetitivamente como el Gateway, el módulo utiliza hilos en segundo plano administrados por Paho MQTT a través de callbacks.
+
+El evento \texttt{on\_message} es la punta de lanza:
+\begin{lstlisting}[caption=Ingesta reactiva en Base de Datos MySQL]
+def on_message(client, userdata, msg):
+    payload = json.loads(msg.payload.decode("utf-8"))
+    
+    if msg.topic == "h2plant/electrolyzer":
+        sql = """INSERT INTO electrolyzer_data 
+                 (timestamp, h2_production_rate, tank_pressure, ...) 
+                 VALUES (%s, %s, %s, ...)"""
+        val = (
+            payload.get("timestamp"),
+            payload.get("h2_production_rate"),
+            payload.get("tank_pressure"),
+            #...
+        )
+        cursor.execute(sql, val)
+        db.commit()
+\end{lstlisting}
+
+La programación es defensiva. Se usa el método \texttt{.get("llave")} del diccionario Python. A diferencia de \texttt{payload["llave"]}, si por alguna razón de fallo de transmisión la llave no existe en el JSON entrante, el método devolverá \texttt{None} (NULL en la base de datos) en lugar de provocar un \texttt{KeyError} que abortaría y estrellaría el programa completo en medio de la operación industrial.
+El comando final \texttt{db.commit()} obliga al sistema de archivos MySQL a confirmar transaccionalmente el dato en el disco duro SSD/HDD, asegurando cumplimiento ACID (Atomicidad, Consistencia, Aislamiento, Durabilidad).
+
+% ==================== CONCLUSIÓN TÉCNICA ====================
+\chapter{Conclusión Técnica y Resiliencia}
+El diseño global del Backend en Python evidencia un patrón de resistencia a fallos superior. La topología fue deliberadamente segmentada para aislar errores. 
+Por ejemplo, si la función \texttt{db.commit()} falla debido a que el servidor de MySQL se quedó sin espacio en el disco duro o se apagó, el script \texttt{storage.py} detendrá su inserción e imprimirá la excepción. Sin embargo, gracias al patrón asíncrono MQTT, el \texttt{gateway.py} no sabe y no le importa que la base de datos se haya caído; continuará publicando los mensajes Modbus al Broker. Al mismo tiempo, el Frontend Web (React) continuará consumiendo los mensajes y mostrando el estatus al operador sin congelarse.
+Esta resiliencia asíncrona es la columna vertebral que exige la industria petrolera, minera, de procesos y, vitalmente, la naciente industria del hidrógeno verde, demostrando que Python es una tecnología totalmente madura para gobernar redes OT críticas a través de IIoT.
+
+\end{document}

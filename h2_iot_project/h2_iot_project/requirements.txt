@@ -1,0 +1,13 @@
+# Librerías necesarias para el Backend en Python (Simuladores, Gateway y Storage)
+
+# Para levantar los servidores y clientes Modbus TCP/IP
+pymodbus==3.6.4
+
+# Para la comunicación con el Broker MQTT (Mosquitto)
+paho-mqtt==2.1.0
+
+# Para guardar los datos en la base de datos MySQL
+mysql-connector-python==8.3.0
+
+# Para leer las variables de entorno desde el archivo .env
+python-dotenv==1.0.1
